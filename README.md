@@ -88,8 +88,8 @@ GitHub Actions validates the multi-service Compose stack by:
 
 - checking Compose syntax (`docker compose config`)
 - validating Balena-compatible Compose `2.1` definitions
-- building services
-- starting the stack for CI-safe services
+- building the default and architecture-specific ARM Compose stacks under QEMU and pulling their prebuilt images for the target platform
+- building and starting the x86_64 stack for CI-safe services
 - waiting for service healthchecks
 - verifying service availability
 - collecting logs on failure
