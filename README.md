@@ -48,6 +48,12 @@ For detailed configuration, environment variables, and local CLI deployment, see
 
 ---
 
+## CI (GitHub Actions)
+
+GitHub Actions validates the Compose configurations, builds the default and architecture-specific ARM stacks under QEMU, and pulls their prebuilt images for the target platform. It also builds and starts the x86_64 stack for CI-safe services, checks service health and availability, collects logs on failure, and cleans up containers and volumes.
+
+---
+
 ## GitHub Topics & Keywords
 
 Recommended repository topics to improve discoverability:

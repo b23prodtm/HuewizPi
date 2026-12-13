@@ -93,8 +93,11 @@ services:
       start_period: 40s
 
   passbolt:
-    image: passbolt/passbolt:latest-ce
+    image: passbolt/passbolt:5.17.0-1-ce
     restart: unless-stopped
+    ports:
+      - "${PASSBOLT_HTTP_PORT:-8088}:80"
+      - "${PASSBOLT_HTTPS_PORT:-8443}:443"
     depends_on:
       - db
     environment:
