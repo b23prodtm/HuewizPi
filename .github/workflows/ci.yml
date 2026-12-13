@@ -24,9 +24,11 @@ jobs:
             platform: linux/arm64
     permissions:
       contents: read
-    env:
-      DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
-
+    # DOCKER_DEFAULT_PLATFORM is set per-step below, not at job level:
+    # at job level it also applies to docker/setup-qemu-action, which then
+    # tries to run its binfmt image in the ARM variant on an amd64 runner
+    # before QEMU is registered (exec format error).
+    
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,9 +42,13 @@ jobs:
         run: cp .env.example .env
 
       - name: Build services for target architecture
+        env:
+          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
         run: docker compose -f "${{ matrix.compose_file }}" build --pull
 
       - name: Check prebuilt images for target architecture
+        env:
+          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
         run: docker compose -f "${{ matrix.compose_file }}" pull --ignore-buildable
 
   compose-integration:
