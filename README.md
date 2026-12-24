@@ -121,6 +121,44 @@ Other datasheet pins: MODE (pin 9), BAUD_R (pin 10), PIO5 (pin 17, low = downloa
 
 On a Raspberry Pi 2 there is no Bluetooth, so no `dtoverlay=disable-bt` is needed: just disable the serial login console (keep the serial port hardware enabled), and the module appears as `/dev/ttyAMA0`, 115200 baud by default.
 
+
+### What about a PiZiGate (ZiGate GPIO shield)?
+
+**This is neither a RaspBee II nor a bare E180-Z8910SP.** The PiZiGate is a ZiGate shield carrying a JN5189-class module (such as the Ebyte E180-Z8910SP) already mounted on a board that plugs onto the GPIO header. Three different cases, three different supplies — do not mix them up:
+
+| Case | Form | Supply |
+| --- | --- | --- |
+| deCONZ RaspBee II | shield | **5 V** (physical pin 2) |
+| Bare Ebyte E180-Z8910SP | module, wired pin by pin | **3.3 V** (3.6 V max, never 5 V) |
+| PiZiGate | shield | **3.3 V**, drawn from the Raspberry Pi |
+
+**Physical connection**
+
+1. Power the Raspberry Pi off and unplug it.
+2. Push the PiZiGate onto the GPIO header starting at pin 1, with the **antenna pointing inwards**, over the Raspberry Pi board (the opposite orientation to the RaspBee II above).
+3. Never fit it with an offset: a connector shifted by one pin can feed the wrong voltage into the module or the Pi and damage either board.
+4. Control lines: **GPIO17 (physical pin 11) = RESET**, **GPIO27 (physical pin 13) = FLASH**. The UART is on pins 8/10 as usual and the module appears as `/dev/ttyAMA0`.
+
+**Configuration**
+
+The PiZiGate is powered at 3.3 V by the Raspberry Pi and works on Raspberry Pi 1, 2 and Zero with no Bluetooth change (those models have no Bluetooth occupying the UART — on a Raspberry Pi 2, just disable the serial login console and keep the serial port hardware enabled, as in the E180-Z8910SP case above). On Raspberry Pi 3 / Zero W (and later Bluetooth models), disable Bluetooth first so the PL011 UART is freed as `/dev/ttyAMA0` — same `BALENA_HOST_CONFIG_dtoverlay="disable-bt"` fleet variable as for the RaspBee II under balenaOS, or `dtoverlay=disable-bt` in `config.txt` on Raspberry Pi OS.
+
+At every boot, put the module in production (run) mode by driving FLASH high and pulsing RESET. With the wiringPi `gpio` command (wiringPi pin 0 = GPIO17, pin 2 = GPIO27), for example from `/etc/rc.local` on Raspberry Pi OS:
+
+```sh
+gpio mode 0 out
+gpio mode 2 out
+gpio write 2 1
+gpio write 0 0
+gpio write 0 1
+```
+
+(Flash mode is the same sequence with `gpio write 2 0`.) Under balenaOS there is no `rc.local`: run the equivalent GPIO sequence from a privileged container or service at startup, using BCM numbering GPIO17/GPIO27.
+
+**Compatibility warning**
+
+The PiZiGate speaks the **ZiGate protocol, not deCONZ**. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; a PiZiGate will **not** work with deCONZ as-is. It needs ZiGate-speaking software (for example a ZiGate plugin or zigpy-zigate) driving `/dev/ttyAMA0` instead.
+
 ---
 
 ## CI (GitHub Actions)
