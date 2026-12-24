@@ -1,0 +1,34 @@
+# HuewizPi — PROPOSED Jeedom stack for a 64-bit Raspberry Pi (aarch64).
+# Proposal only (see docs/JEEDOM_REFACTOR.md): not read by the balena
+# one-click deploy button, does not replace docker-compose.yml, and must
+# not be merged/deployed without Tina's explicit decision.
+# PiZiGate on /dev/ttyAMA0 (Abeille plugin), Jeedom homepage on port 80.
+# No deCONZ/RaspBee service: Tina does not own a RaspBee.
+version: '2.1'
+
+services:
+  jeedom:
+    image: jeedom/jeedom:latest
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "80:80"
+    devices:
+      - /dev/ttyAMA0
+    volumes:
+      - jeedom_http:/var/www/html
+      - jeedom_db:/var/lib/mysql
+    tmpfs:
+      - /tmp/jeedom
+    environment:
+      TZ: Europe/Paris
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+volumes:
+  jeedom_http:
+  jeedom_db:
