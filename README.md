@@ -101,6 +101,26 @@ Then run `sudo raspi-config` → Interface Options → Serial: login shell over 
 
 After reboot, the module is available as `/dev/ttyAMA0` — the device to give deCONZ (already the HuewizPi default) or ZHA.
 
+
+### What about an Ebyte E180-Z8910SP module (e.g. on a Raspberry Pi 2)?
+
+**This is not a RaspBee II.** The E180-Z8910SP is a bare Ebyte module (NXP JN5189, Zigbee 3.0) running Ebyte AT-command / transparent-transmission firmware, wired pin by pin — it is not a Dresden Elektronik shield and does not speak the deCONZ/RaspBee serial protocol. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; an E180-Z8910SP will **not** work with deCONZ as-is. It can only be driven by software that speaks its AT command set over the UART.
+
+Electrical warning: the module supply is **3.3 V typical, 3.6 V maximum — never 5 V** (unlike the RaspBee II shield above).
+
+Wiring (module pin → physical Raspberry Pi header pin), for a 16-pin adapter version:
+
+| E180-Z8910SP | Raspberry Pi |
+| --- | --- |
+| VCC (pin 13) | pin **1** (3.3 V) |
+| GND (pins 2/14) | pin **6** (GND) |
+| TX — PIO8 (pin 5) | pin **10** (RXD / GPIO15) |
+| RX — PIO9 (pin 6) | pin **8** (TXD / GPIO14) |
+
+Other datasheet pins: MODE (pin 9), BAUD_R (pin 10), PIO5 (pin 17, low = download mode, high = run), RESET (pin 37 on the bare module).
+
+On a Raspberry Pi 2 there is no Bluetooth, so no `dtoverlay=disable-bt` is needed: just disable the serial login console (keep the serial port hardware enabled), and the module appears as `/dev/ttyAMA0`, 115200 baud by default.
+
 ---
 
 ## CI (GitHub Actions)
