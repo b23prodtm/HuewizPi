@@ -102,34 +102,13 @@ Then run `sudo raspi-config` → Interface Options → Serial: login shell over 
 After reboot, the module is available as `/dev/ttyAMA0` — the device to give deCONZ (already the HuewizPi default) or ZHA.
 
 
-### What about an Ebyte E180-Z8910SP module (e.g. on a Raspberry Pi 2)?
-
-**This is not a RaspBee II.** The E180-Z8910SP is a bare Ebyte module (NXP JN5189, Zigbee 3.0) running Ebyte AT-command / transparent-transmission firmware, wired pin by pin — it is not a Dresden Elektronik shield and does not speak the deCONZ/RaspBee serial protocol. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; an E180-Z8910SP will **not** work with deCONZ as-is. It can only be driven by software that speaks its AT command set over the UART.
-
-Electrical warning: the module supply is **3.3 V typical, 3.6 V maximum — never 5 V** (unlike the RaspBee II shield above).
-
-Wiring (module pin → physical Raspberry Pi header pin), for a 16-pin adapter version:
-
-| E180-Z8910SP | Raspberry Pi |
-| --- | --- |
-| VCC (pin 13) | pin **1** (3.3 V) |
-| GND (pins 2/14) | pin **6** (GND) |
-| TX — PIO8 (pin 5) | pin **10** (RXD / GPIO15) |
-| RX — PIO9 (pin 6) | pin **8** (TXD / GPIO14) |
-
-Other datasheet pins: MODE (pin 9), BAUD_R (pin 10), PIO5 (pin 17, low = download mode, high = run), RESET (pin 37 on the bare module).
-
-On a Raspberry Pi 2 there is no Bluetooth, so no `dtoverlay=disable-bt` is needed: just disable the serial login console (keep the serial port hardware enabled), and the module appears as `/dev/ttyAMA0`, 115200 baud by default.
-
-
 ### What about a PiZiGate (ZiGate GPIO shield)?
 
-**This is neither a RaspBee II nor a bare E180-Z8910SP.** The PiZiGate is a ZiGate shield carrying a JN5189-class module (such as the Ebyte E180-Z8910SP) already mounted on a board that plugs onto the GPIO header. Three different cases, three different supplies — do not mix them up:
+**This is not a RaspBee II.** The PiZiGate is a ZiGate shield carrying a JN5189-class module already mounted on a board that plugs onto the GPIO header, starting at pin 1 (top-left pin of the header on a Raspberry Pi 2). Two different cases, two different supplies — do not mix them up:
 
 | Case | Form | Supply |
 | --- | --- | --- |
 | deCONZ RaspBee II | shield | **5 V** (physical pin 2) |
-| Bare Ebyte E180-Z8910SP | module, wired pin by pin | **3.3 V** (3.6 V max, never 5 V) |
 | PiZiGate | shield | **3.3 V**, drawn from the Raspberry Pi |
 
 **Physical connection**
@@ -141,7 +120,7 @@ On a Raspberry Pi 2 there is no Bluetooth, so no `dtoverlay=disable-bt` is neede
 
 **Configuration**
 
-The PiZiGate is powered at 3.3 V by the Raspberry Pi and works on Raspberry Pi 1, 2 and Zero with no Bluetooth change (those models have no Bluetooth occupying the UART — on a Raspberry Pi 2, just disable the serial login console and keep the serial port hardware enabled, as in the E180-Z8910SP case above). On Raspberry Pi 3 / Zero W (and later Bluetooth models), disable Bluetooth first so the PL011 UART is freed as `/dev/ttyAMA0` — same `BALENA_HOST_CONFIG_dtoverlay="disable-bt"` fleet variable as for the RaspBee II under balenaOS, or `dtoverlay=disable-bt` in `config.txt` on Raspberry Pi OS.
+The PiZiGate is powered at 3.3 V by the Raspberry Pi and works on Raspberry Pi 1, 2 and Zero with no Bluetooth change (those models have no Bluetooth occupying the UART — on a Raspberry Pi 2, just disable the serial login console and keep the serial port hardware enabled). On Raspberry Pi 3 / Zero W (and later Bluetooth models), disable Bluetooth first so the PL011 UART is freed as `/dev/ttyAMA0` — same `BALENA_HOST_CONFIG_dtoverlay="disable-bt"` fleet variable as for the RaspBee II under balenaOS, or `dtoverlay=disable-bt` in `config.txt` on Raspberry Pi OS.
 
 At every boot, put the module in production (run) mode by driving FLASH high and pulsing RESET. With the wiringPi `gpio` command (wiringPi pin 0 = GPIO17, pin 2 = GPIO27), for example from `/etc/rc.local` on Raspberry Pi OS:
 
@@ -157,7 +136,7 @@ gpio write 0 1
 
 **Compatibility warning**
 
-The PiZiGate speaks the **ZiGate protocol, not deCONZ**. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; a PiZiGate will **not** work with deCONZ as-is. It needs ZiGate-speaking software (for example a ZiGate plugin or zigpy-zigate) driving `/dev/ttyAMA0` instead.
+The PiZiGate speaks the **ZiGate protocol, not deCONZ**. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; a PiZiGate will **not** work with deCONZ as-is. It needs ZiGate-speaking software driving `/dev/ttyAMA0` instead. HuewizPi does not ship such a service yet; candidate options are tracked for a future optional service (Zigbee2MQTT's `zigate` adapter is unmaintained upstream and documented for JN5168/JN5169 ZiGate firmware, Jeedom/Abeille and Domoticz ZiGate plugins are full home-automation stacks). Do not enable the `deconz` service on the same `/dev/ttyAMA0` as a ZiGate service.
 
 ---
 
