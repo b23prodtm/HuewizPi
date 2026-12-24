@@ -57,8 +57,19 @@ The RaspBee II is a shield: there is no wire-by-wire cabling, it plugs straight 
 **Physical connection**
 
 1. Power the Raspberry Pi off and unplug it.
-2. Push the module onto the first GPIO pins, starting at pin 1 (the corner pin, marked by the square pad on the board), with the antenna pointing outwards, away from the board.
-3. Pins used: **1** (3.3 V), **6** (ground), **8** (TXD / GPIO14) and **10** (RXD / GPIO15) for the UART, plus the reset line on GPIO17. The shield connector covers these pins, so nothing else needs wiring.
+2. Push the module onto the first 12 GPIO pins with no offset, starting at pin 1 (the corner pin, marked by the square pad on the board), with the antenna pointing outwards, away from the board.
+3. Pin assignment (physical Raspberry Pi header pins — not the module connector numbering used in the RaspBee manual, which lists Vin, GND, RXD/TXD, SW1 and RESET):
+
+   | Physical pin | Signal |
+   | --- | --- |
+   | **2** | 5 V power (Vin) |
+   | **6** | GND |
+   | **8** | TXD (GPIO14) |
+   | **10** | RXD (GPIO15) |
+   | **11** | GPIO17 (reset / SW) |
+   | **12** | GPIO18 (reset / SW) |
+
+   Note the supply is **5 V on pin 2**, not 3.3 V on pin 1. The shield connector covers these pins, so nothing else needs wiring.
 
 **Configuration on balenaOS (HuewizPi default)**
 
