@@ -136,7 +136,31 @@ gpio write 0 1
 
 **Compatibility warning**
 
-The PiZiGate speaks the **ZiGate protocol, not deCONZ**. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; a PiZiGate will **not** work with deCONZ as-is. It needs ZiGate-speaking software driving `/dev/ttyAMA0` instead. HuewizPi does not ship such a service yet; candidate options are tracked for a future optional service (Zigbee2MQTT's `zigate` adapter is unmaintained upstream and documented for JN5168/JN5169 ZiGate firmware, Jeedom/Abeille and Domoticz ZiGate plugins are full home-automation stacks). Do not enable the `deconz` service on the same `/dev/ttyAMA0` as a ZiGate service.
+The PiZiGate speaks the **ZiGate protocol, not deCONZ**. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; a PiZiGate will **not** work with deCONZ as-is. It needs ZiGate-speaking software driving `/dev/ttyAMA0` instead. HuewizPi ships an **experimental, opt-in** ZiGate service for this case: Zigbee2MQTT plus a Mosquitto MQTT broker (next section). Do not run the `deconz` service on the same `/dev/ttyAMA0` as a ZiGate service — the coordinator gate below prevents that.
+
+### Experimental: PiZiGate via Zigbee2MQTT + Mosquitto
+
+> **Experimental.** Zigbee2MQTT's `zigate` adapter is **unmaintained upstream** and documented for JN5168/JN5169 ZiGate firmware (3.1d+). Compatibility with the JN5189-based PiZiGate is **not established** and must be proven on real hardware; there is no coordinator backup and changing the Zigbee channel means re-pairing devices. Treat this as a test path, not a supported coordinator. The supported path remains RaspBee II/ConBee with `deconz` + Homebridge.
+
+balenaCloud does not support Compose profiles, so activation is a fleet/device variable, **`HUEWIZPI_COORDINATOR`**:
+
+| Value | Effect |
+| --- | --- |
+| `deconz` (default, or unset) | `deconz` owns `/dev/ttyAMA0`; `mosquitto` and `zigbee2mqtt` idle. Existing deployments are unchanged. |
+| `zigate` | `deconz` idles; `mosquitto` (MQTT on port **1883**, local network only, anonymous — do not expose it to the Internet) and `zigbee2mqtt` start. |
+
+Set it in balenaCloud under fleet/device **Variables** (all services), then restart the device services. Rollback is the same variable back to `deconz` (or deleting it): deCONZ data is kept in its volume either way.
+
+In `zigate` mode the `zigbee2mqtt` service:
+
+- drives `/dev/ttyAMA0` with `adapter: zigate` (configuration is passed by `ZIGBEE2MQTT_CONFIG_*` environment variables in the compose file; persistent data in the `zigbee2mqtt_data` volume);
+- publishes to the internal `mosquitto` broker (`mqtt://mosquitto:1883`, base topic `zigbee2mqtt`);
+- serves its frontend on host port **80**, so the balena public device URL returns the Zigbee2MQTT homepage in this mode (in `deconz` mode nothing serves port 80 yet — known open point);
+- runs the PiZiGate production-mode GPIO sequence (GPIO27 FLASH high, GPIO17 RESET pulsed) at startup from its privileged container via sysfs GPIO, best effort: if sysfs GPIO is unavailable on the balenaOS kernel, it logs a warning and starts Zigbee2MQTT anyway — check the service log for `production-mode GPIO sequence applied`.
+
+**HomeKit / iPhone chain:** PiZiGate → Zigbee2MQTT → MQTT (`mosquitto`, topic `zigbee2mqtt/#`) → Homebridge. There is no maintained direct Homebridge ZiGate plugin; install an MQTT plugin in the existing `homebridge` service (host network, so it reaches the broker at the device IP, port 1883) and map the `zigbee2mqtt/<device>` topics to accessories. This mapping is manual and per-device; nothing is auto-discovered into HomeKit.
+
+**Still to prove on a real Raspberry Pi 2 + PiZiGate:** the `zigate` adapter talking to the JN5189 module at all, pairing and controlling a device, the GPIO sequence under balenaOS, and the Homebridge MQTT mapping end to end in the Apple Home app.
 
 ---
 
