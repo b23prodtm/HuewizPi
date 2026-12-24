@@ -48,6 +48,50 @@ For detailed configuration, environment variables, and local CLI deployment, see
 
 ---
 
+## FAQ
+
+### How do I connect a deCONZ RaspBee II module on the GPIO header?
+
+The RaspBee II is a shield: there is no wire-by-wire cabling, it plugs straight onto the GPIO header.
+
+**Physical connection**
+
+1. Power the Raspberry Pi off and unplug it.
+2. Push the module onto the first GPIO pins, starting at pin 1 (the corner pin, marked by the square pad on the board), with the antenna pointing outwards, away from the board.
+3. Pins used: **1** (3.3 V), **6** (ground), **8** (TXD / GPIO14) and **10** (RXD / GPIO15) for the UART, plus the reset line on GPIO17. The shield connector covers these pins, so nothing else needs wiring.
+
+**Configuration on balenaOS (HuewizPi default)**
+
+On Raspberry Pi 3/4, Bluetooth occupies the main (PL011) UART that the RaspBee needs; disabling Bluetooth frees it as `/dev/ttyAMA0`, which is the device the `deconz` service already maps (`devices: /dev/ttyAMA0`, `DECONZ_DEVICE` defaulting to `/dev/ttyAMA0`).
+
+Under balenaOS you do not edit `config.txt` by hand: set these fleet (or device) configuration variables in balenaCloud instead — each `BALENA_HOST_CONFIG_*` variable maps to a `config.txt` entry and the device reboots automatically when they change:
+
+| Variable | Value | Effect |
+| --- | --- | --- |
+| `BALENA_HOST_CONFIG_enable_uart` | `1` | Enables the UART (`enable_uart=1`) |
+| `BALENA_HOST_CONFIG_dtoverlay` | `"disable-bt"` | Disables Bluetooth, freeing the PL011 UART on GPIO 8/10 as `/dev/ttyAMA0` (`dtoverlay=disable-bt`) |
+
+> If `BALENA_HOST_CONFIG_dtoverlay` already holds other overlays, append `"disable-bt"` to the comma-separated list of quoted entries instead of replacing it.
+
+To keep Bluetooth instead, use `BALENA_HOST_CONFIG_dtoverlay` = `"miniuart-bt"` together with `BALENA_HOST_CONFIG_force_turbo` = `1`: Bluetooth moves to the mini UART and the PL011 stays available for the RaspBee.
+
+**Configuration on Raspberry Pi OS (non-balena install)**
+
+Add to `/boot/firmware/config.txt` (or `/boot/config.txt` on older releases):
+
+```ini
+enable_uart=1
+dtoverlay=disable-bt
+```
+
+Then run `sudo raspi-config` → Interface Options → Serial: login shell over serial **No**, serial port hardware enabled **Yes**, and reboot. To keep Bluetooth, replace `disable-bt` with `miniuart-bt` and add `force_turbo=1`.
+
+**Check**
+
+After reboot, the module is available as `/dev/ttyAMA0` — the device to give deCONZ (already the HuewizPi default) or ZHA.
+
+---
+
 ## CI (GitHub Actions)
 
 GitHub Actions validates the Compose configurations, builds the default and architecture-specific ARM stacks under QEMU, and pulls their prebuilt images for the target platform. It also builds and starts the x86_64 stack for CI-safe services, checks service health and availability, collects logs on failure, and cleans up containers and volumes.
