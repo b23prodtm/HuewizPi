@@ -48,6 +48,81 @@ For detailed configuration, environment variables, and local CLI deployment, see
 
 ---
 
+## FAQ
+
+### How do I connect a deCONZ RaspBee II module on the GPIO header?
+
+The RaspBee II is a shield: there is no wire-by-wire cabling, it plugs straight onto the GPIO header.
+
+**Physical connection**
+
+1. Power the Raspberry Pi off and unplug it.
+2. Push the module onto the first 12 GPIO pins with no offset, starting at pin 1 (the corner pin, marked by the square pad on the board), with the antenna pointing outwards, away from the board.
+3. Pin assignment (physical Raspberry Pi header pins — not the module connector numbering used in the RaspBee manual, which lists Vin, GND, RXD/TXD, SW1 and RESET):
+
+   | Physical pin | Signal |
+   | --- | --- |
+   | **2** | 5 V power (Vin) |
+   | **6** | GND |
+   | **8** | TXD (GPIO14) |
+   | **10** | RXD (GPIO15) |
+   | **11** | GPIO17 (reset / SW) |
+   | **12** | GPIO18 (reset / SW) |
+
+   Note the supply is **5 V on pin 2**, not 3.3 V on pin 1. The shield connector covers these pins, so nothing else needs wiring.
+
+**Configuration on balenaOS (HuewizPi default)**
+
+On Raspberry Pi 3/4, Bluetooth occupies the main (PL011) UART that the RaspBee needs; disabling Bluetooth frees it as `/dev/ttyAMA0`, which is the device the `deconz` service already maps (`devices: /dev/ttyAMA0`, `DECONZ_DEVICE` defaulting to `/dev/ttyAMA0`).
+
+Under balenaOS you do not edit `config.txt` by hand: set these fleet (or device) configuration variables in balenaCloud instead — each `BALENA_HOST_CONFIG_*` variable maps to a `config.txt` entry and the device reboots automatically when they change:
+
+| Variable | Value | Effect |
+| --- | --- | --- |
+| `BALENA_HOST_CONFIG_enable_uart` | `1` | Enables the UART (`enable_uart=1`) |
+| `BALENA_HOST_CONFIG_dtoverlay` | `"disable-bt"` | Disables Bluetooth, freeing the PL011 UART on GPIO 8/10 as `/dev/ttyAMA0` (`dtoverlay=disable-bt`) |
+
+> If `BALENA_HOST_CONFIG_dtoverlay` already holds other overlays, append `"disable-bt"` to the comma-separated list of quoted entries instead of replacing it.
+
+To keep Bluetooth instead, use `BALENA_HOST_CONFIG_dtoverlay` = `"miniuart-bt"` together with `BALENA_HOST_CONFIG_force_turbo` = `1`: Bluetooth moves to the mini UART and the PL011 stays available for the RaspBee.
+
+**Configuration on Raspberry Pi OS (non-balena install)**
+
+Add to `/boot/firmware/config.txt` (or `/boot/config.txt` on older releases):
+
+```ini
+enable_uart=1
+dtoverlay=disable-bt
+```
+
+Then run `sudo raspi-config` → Interface Options → Serial: login shell over serial **No**, serial port hardware enabled **Yes**, and reboot. To keep Bluetooth, replace `disable-bt` with `miniuart-bt` and add `force_turbo=1`.
+
+**Check**
+
+After reboot, the module is available as `/dev/ttyAMA0` — the device to give deCONZ (already the HuewizPi default) or ZHA.
+
+
+### What about an Ebyte E180-Z8910SP module (e.g. on a Raspberry Pi 2)?
+
+**This is not a RaspBee II.** The E180-Z8910SP is a bare Ebyte module (NXP JN5189, Zigbee 3.0) running Ebyte AT-command / transparent-transmission firmware, wired pin by pin — it is not a Dresden Elektronik shield and does not speak the deCONZ/RaspBee serial protocol. HuewizPi's `deconz` service expects a deCONZ-compatible coordinator (RaspBee II, ConBee II, …) on `/dev/ttyAMA0`; an E180-Z8910SP will **not** work with deCONZ as-is. It can only be driven by software that speaks its AT command set over the UART.
+
+Electrical warning: the module supply is **3.3 V typical, 3.6 V maximum — never 5 V** (unlike the RaspBee II shield above).
+
+Wiring (module pin → physical Raspberry Pi header pin), for a 16-pin adapter version:
+
+| E180-Z8910SP | Raspberry Pi |
+| --- | --- |
+| VCC (pin 13) | pin **1** (3.3 V) |
+| GND (pins 2/14) | pin **6** (GND) |
+| TX — PIO8 (pin 5) | pin **10** (RXD / GPIO15) |
+| RX — PIO9 (pin 6) | pin **8** (TXD / GPIO14) |
+
+Other datasheet pins: MODE (pin 9), BAUD_R (pin 10), PIO5 (pin 17, low = download mode, high = run), RESET (pin 37 on the bare module).
+
+On a Raspberry Pi 2 there is no Bluetooth, so no `dtoverlay=disable-bt` is needed: just disable the serial login console (keep the serial port hardware enabled), and the module appears as `/dev/ttyAMA0`, 115200 baud by default.
+
+---
+
 ## CI (GitHub Actions)
 
 GitHub Actions validates the Compose configurations, builds the default and architecture-specific ARM stacks under QEMU, and pulls their prebuilt images for the target platform. It also builds and starts the x86_64 stack for CI-safe services, checks service health and availability, collects logs on failure, and cleans up containers and volumes.
