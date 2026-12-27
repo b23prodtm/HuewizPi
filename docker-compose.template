@@ -8,7 +8,8 @@ services:
     # Coordinator gate: idles in zigate mode so Zigbee2MQTT owns the UART.
     entrypoint: ["/bin/sh", "-c", "if [ \"$${HUEWIZPI_COORDINATOR:-deconz}\" = zigate ]; then echo 'huewizpi: zigate mode, deCONZ idle'; exec sleep infinity; fi; exec /start.sh"]
     ports:
-      - "8080:8080"
+      # Host 8082: host 8080 is the Zigbee2MQTT frontend.
+      - "8082:8080"
       - "4443:4443"
     volumes:
       - deCONZ:/opt/deCONZ
@@ -51,6 +52,40 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+
+  # Homepage on host port 80 for the balena public device URL and the
+  # local portal: reverse-proxies the Homebridge UI (host network,
+  # 127.0.0.1:8581) in both coordinator modes. Zigbee2MQTT keeps its
+  # own frontend on host port 8080, Passbolt stays on 8088/8443.
+  homepage:
+    image: nginx:alpine
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cat > /etc/nginx/conf.d/default.conf <<'EOF'
+        server {
+          listen 80;
+          location / {
+            proxy_pass http://127.0.0.1:8581;
+            proxy_http_version 1.1;
+            proxy_set_header Host $$host;
+            proxy_set_header X-Real-IP $$remote_addr;
+            proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+            proxy_set_header Upgrade $$http_upgrade;
+            proxy_set_header Connection "upgrade";
+          }
+        }
+        EOF
+        exec nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
 
   wifi-spot:
     network_mode: host
@@ -150,11 +185,9 @@ services:
     depends_on:
       - mosquitto
     ports:
-      # Frontend on host port 80 so the balena public device URL serves
-      # the Zigbee2MQTT homepage in zigate mode. In deconz mode this
-      # service idles and serves nothing on port 80 (unchanged from
-      # before: nothing listened on port 80).
-      - "80:8080"
+      # Frontend on host port 8080. Host port 80 is the homepage
+      # service (Homebridge UI) in both coordinator modes.
+      - "8080:8080"
     volumes:
       - zigbee2mqtt_data:/app/data
     devices:

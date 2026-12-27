@@ -155,7 +155,7 @@ In `zigate` mode the `zigbee2mqtt` service:
 
 - drives `/dev/ttyAMA0` with `adapter: zigate` (configuration is passed by `ZIGBEE2MQTT_CONFIG_*` environment variables in the compose file; persistent data in the `zigbee2mqtt_data` volume);
 - publishes to the internal `mosquitto` broker (`mqtt://mosquitto:1883`, base topic `zigbee2mqtt`);
-- serves its frontend on host port **80**, so the balena public device URL returns the Zigbee2MQTT homepage in this mode (in `deconz` mode nothing serves port 80 yet — known open point);
+- serves its frontend on host port **8080**; host port **80** is the `homepage` service reverse-proxying the Homebridge UI in both coordinator modes, so the balena public device URL returns the Homebridge homepage (deCONZ web UI moves to host port **8082**, Passbolt stays on **8088/8443**);
 - runs the PiZiGate production-mode GPIO sequence (GPIO27 FLASH high, GPIO17 RESET pulsed) at startup from its privileged container via sysfs GPIO, best effort: if sysfs GPIO is unavailable on the balenaOS kernel, it logs a warning and starts Zigbee2MQTT anyway — check the service log for `production-mode GPIO sequence applied`.
 
 **HomeKit / iPhone chain:** PiZiGate → Zigbee2MQTT → MQTT (`mosquitto`, topic `zigbee2mqtt/#`) → Homebridge. There is no maintained direct Homebridge ZiGate plugin; install an MQTT plugin in the existing `homebridge` service (host network, so it reaches the broker at the device IP, port 1883) and map the `zigbee2mqtt/<device>` topics to accessories. This mapping is manual and per-device; nothing is auto-discovered into HomeKit.
