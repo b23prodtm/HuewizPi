@@ -1,7 +1,7 @@
 name: HuewizPi
 description: >-
   Balena-first Raspberry Pi stack for Wi-Fi access-point services, Passbolt, and Homebridge.
-version: 1.1.0
+version: 1.2.0
 type: sw.application
 assets:
   repository:
