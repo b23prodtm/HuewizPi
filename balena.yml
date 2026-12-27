@@ -20,14 +20,18 @@ data:
     - APP_FULL_BASE_URL: 'https://passbolt.local'
     - MYSQL_DATABASE: 'passbolt'
     - MYSQL_USER: 'passbolt'
-    - MYSQL_ROOT_PASSWORD: 'set-in-balena-cloud'
-    - MYSQL_PASSWORD: 'set-in-balena-cloud'
+    - MYSQL_ROOT_PASSWORD: ''
+    - MYSQL_PASSWORD: ''
     - DATASOURCES_DEFAULT_HOST: 'db'
     - DATASOURCES_DEFAULT_DATABASE: 'passbolt'
     - DATASOURCES_DEFAULT_USERNAME: 'passbolt'
-    - DATASOURCES_DEFAULT_PASSWORD: 'set-in-balena-cloud'
+    - DATASOURCES_DEFAULT_PASSWORD: ''
     - HOTSPOT_MODE: 'portal'
     - WIFI_SSID: ''
 post-provisioning: >-
   Deploy from Balena Cloud by connecting this repository to your fleet.
-  Set fleet/device environment variables before first startup, then deploy.
+  Before first startup, set the secret dashboard variables
+  MYSQL_ROOT_PASSWORD and MYSQL_PASSWORD (db service) and
+  DATASOURCES_DEFAULT_PASSWORD (passbolt service, same value as
+  MYSQL_PASSWORD); they ship empty and no placeholder value may be
+  used. See "balenaCloud variables and secrets" in README.md.
