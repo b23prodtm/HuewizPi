@@ -41,10 +41,64 @@ When adding smart bulbs, plugs, sensors, or speakers from different brands, you 
 
 1. Click the **"Deploy with balena"** button at the very top of this page.
 2. Create or select a **balenaCloud** fleet for your Raspberry Pi model.
-3. Download the pre-configured **balenaOS** image and flash it onto your microSD card (using [balenaEtcher](https://etcher.balena.io/)).
-4. Insert the SD card into your Raspberry Pi and power it on—HuewizPi will automatically download and start all containers.
+3. **Before the device's first boot**, set the required secret variables in the balenaCloud dashboard (see [balenaCloud variables and secrets](#balenacloud-variables-and-secrets-set-before-first-boot) below). They ship empty on purpose; the Passbolt/MariaDB stack needs real values, and MariaDB only applies them when it first initialises its data volume.
+4. Download the pre-configured **balenaOS** image and flash it onto your microSD card (using [balenaEtcher](https://etcher.balena.io/)).
+5. Insert the SD card into your Raspberry Pi and power it on—HuewizPi will automatically download and start all containers.
 
 For detailed configuration, environment variables, and local CLI deployment, see **[INSTALL.md](INSTALL.md)**.
+
+---
+
+## balenaCloud variables and secrets (set before first boot)
+
+On balenaCloud, configuration and secrets reach a service **only as environment variables defined in the dashboard** (fleet or device, for all services or scoped to one service). The balena compose subset does **no** `${VAR:-default}` substitution and supports neither `env_file` nor `secrets:`; balena does not mount `/run/secrets`. The root `docker-compose.yml` therefore carries literal non-secret defaults and **empty** secret values, and dashboard variables override those compose/Dockerfile defaults at runtime.
+
+When the same variable name exists in several scopes, precedence is (highest first):
+
+1. **Device + service**
+2. **Device (all services)**
+3. **Fleet + service**
+4. **Fleet (all services)**
+
+Prefer **device + service** scope for secrets, so a password is only present in the container that needs it. The one exception below is `HUEWIZPI_COORDINATOR`: set it for **all services** (fleet or device), never on a single service, so the coordinator gate stays consistent across `deconz`, `mosquitto` and `zigbee2mqtt`.
+
+### Required secrets — set before first boot
+
+| Variable | Scope (service) | Notes |
+| --- | --- | --- |
+| `MYSQL_ROOT_PASSWORD` | `db` | Required. Unique MariaDB root password. |
+| `MYSQL_PASSWORD` | `db` | Required. Password of the Passbolt database user. |
+| `DATASOURCES_DEFAULT_PASSWORD` | `passbolt` | Required. **Same value** as `MYSQL_PASSWORD`. |
+
+MariaDB applies these passwords only when it first initialises an empty `database_volume`. Changing them in the dashboard afterwards does **not** change the password inside an already-initialised volume: rotate it inside MariaDB as well, or reset the volume (which deletes the Passbolt database). That is why they must be set **before first boot**.
+
+> **Known-placeholder warning:** releases up to v1.2.0 shipped the public placeholder value `set-in-balena-cloud` for these three variables in the compose file and in `balena.yml`. Treat that value as public and compromised: if a fleet/device variable still holds it, or a database volume was initialised with it, replace/rotate it as above before exposing the device. Never commit a real secret to this repository; the empty values in the compose file are intentional.
+
+### Wi-Fi access point / upstream Wi-Fi (`wifi-spot` service)
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `AP_PASSWORD` | No | Access-point passphrase. If unset, a random one is generated on first start and persisted in the `hapwizard` volume store; set it explicitly before first boot if you want a known passphrase. |
+| `AP_SSID` | No | Access-point name. Default `HuewizPi`. |
+| `WIFI_SSID` | Only for upstream Wi-Fi | Name of the existing Wi-Fi network to join. Leave unset on Ethernet. |
+| `WIFI_PASSWORD` | With `WIFI_SSID` | Passphrase of that upstream network. |
+| `HOTSPOT_MODE` | No | `portal` (default) or `permanent`. |
+
+### Optional non-secret variables
+
+| Variable | Scope (service) | Default in compose | Notes |
+| --- | --- | --- | --- |
+| `HUEWIZPI_COORDINATOR` | **All services** | `deconz` | `deconz` or `zigate` (experimental PiZiGate, see FAQ). |
+| `TZ` | `deconz`, `zigbee2mqtt` | `Europe/Berlin` | Time zone. |
+| `DECONZ_DEVICE` | `deconz` | `/dev/ttyAMA0` | Coordinator serial device. |
+| `DBUS_SYSTEM_BUS_ADDRESS` | `wifi-spot` | `unix:path=/host/run/dbus/system_bus_socket` | Normally leave unset. |
+| `APP_FULL_BASE_URL` | `passbolt` | `https://passbolt.local` | Public URL of the Passbolt instance. |
+| `MYSQL_DATABASE` / `MYSQL_USER` | `db` | `passbolt` / `passbolt` | If changed, keep the two rows below in sync. |
+| `DATASOURCES_DEFAULT_HOST` / `DATASOURCES_DEFAULT_USERNAME` / `DATASOURCES_DEFAULT_DATABASE` | `passbolt` | `db` / `passbolt` / `passbolt` | Username/database must match `MYSQL_USER` / `MYSQL_DATABASE`. |
+
+Host configuration is separate: `BALENA_HOST_CONFIG_*` fleet/device **configuration** variables (not service variables) are documented in the RaspBee II / PiZiGate FAQ below.
+
+Local Docker Compose is a different route: `docker-compose.armhf` / `.aarch64` / `.x86_64` with a local `.env` (from `.env.example`) do perform `${VAR:-default}` substitution on your own machine. That mechanism does not exist on balenaCloud and must not be relied on there.
 
 ---
 

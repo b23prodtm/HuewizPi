@@ -2,9 +2,19 @@
 # shellcheck shell=bash
 # Resolve secrets without baking them into images or compose files.
 # Lookup order for NAME:
-#   1. environment variable NAME (Balena fleet/device variable)
-#   2. file referenced by NAME_FILE
-#   3. ${SECRETS_DIR}/NAME (Docker/Balena secrets mount, default /run/secrets)
+#   1. environment variable NAME. On balenaCloud this is the only route
+#      the platform provides: a dashboard variable (fleet or device,
+#      all services or scoped to this service) is injected into the
+#      container environment and overrides compose/Dockerfile defaults.
+#      balena compose does no ${VAR:-default} substitution and supports
+#      neither env_file nor secrets:, and balena does not mount
+#      /run/secrets.
+#   2. file referenced by NAME_FILE (local Docker Compose / *_FILE
+#      convention; on balena it only works if that file already exists
+#      inside the container or on a volume by some other means)
+#   3. ${SECRETS_DIR}/NAME (default /run/secrets; only populated where
+#      the runtime mounts it, e.g. local Docker secrets -- never by
+#      balenaCloud)
 #   4. ${SECRETS_STORE}/NAME (persisted on the hapwizard volume)
 #   5. generated random value (only when a 2nd argument "generate" is given),
 #      persisted to ${SECRETS_STORE} with mode 600.

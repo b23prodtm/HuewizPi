@@ -16,7 +16,7 @@ services:
     devices:
       - /dev/ttyAMA0
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       DECONZ_WEB_PORT: 8080
       DECONZ_WS_PORT: 4443
       DEBUG_INFO: 1
@@ -25,8 +25,8 @@ services:
       DEBUG_ZDP: 0
       DEBUG_OTA: 0
       DEBUG_HTTP: 0
-      DECONZ_DEVICE: ${DECONZ_DEVICE:-/dev/ttyAMA0}
-      HUEWIZPI_COORDINATOR: ${HUEWIZPI_COORDINATOR:-deconz}
+      DECONZ_DEVICE: /dev/ttyAMA0
+      HUEWIZPI_COORDINATOR: deconz
       DECONZ_START_VERBOSE: 0
     healthcheck:
       test: ["CMD-SHELL", "[ \"$${HUEWIZPI_COORDINATOR:-deconz}\" = zigate ] || wget -q -O /dev/null http://127.0.0.1:8080 || exit 1"]
@@ -41,11 +41,6 @@ services:
     network_mode: host
     volumes:
       - homebridge:/homebridge
-    logging:
-      driver: json-file
-      options:
-        max-size: "10mb"
-        max-file: "1"
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8581', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1));"]
       interval: 30s
@@ -98,7 +93,7 @@ services:
       dockerfile: Dockerfile.%%BALENA_ARCH%%
     privileged: true
     environment:
-      DBUS_SYSTEM_BUS_ADDRESS: ${DBUS_SYSTEM_BUS_ADDRESS:-unix:path=/host/run/dbus/system_bus_socket}
+      DBUS_SYSTEM_BUS_ADDRESS: unix:path=/host/run/dbus/system_bus_socket
     labels:
       io.balena.features.dbus: "1"
       io.balena.features.kernel-modules: "1"
@@ -116,14 +111,21 @@ services:
       retries: 10
       start_period: 90s
 
+  # Secrets stay empty here on purpose: balena compose does no
+  # ${VAR:-default} substitution and has no secrets:/env_file support.
+  # Set MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD (db) and
+  # DATASOURCES_DEFAULT_PASSWORD (passbolt, same value as
+  # MYSQL_PASSWORD) as balenaCloud dashboard variables before first
+  # boot; dashboard variables override these empty defaults.
+  # See "balenaCloud variables and secrets" in README.md.
   db:
     image: %%PRIMARY_HUB%%:%%PRIMARY_TAG%%
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: set-in-balena-cloud
+      MYSQL_ROOT_PASSWORD: ""
       MYSQL_DATABASE: passbolt
       MYSQL_USER: passbolt
-      MYSQL_PASSWORD: set-in-balena-cloud
+      MYSQL_PASSWORD: ""
     volumes:
       - database_volume:/var/lib/mysql
     healthcheck:
@@ -145,7 +147,7 @@ services:
       APP_FULL_BASE_URL: https://passbolt.local
       DATASOURCES_DEFAULT_HOST: db
       DATASOURCES_DEFAULT_USERNAME: passbolt
-      DATASOURCES_DEFAULT_PASSWORD: set-in-balena-cloud
+      DATASOURCES_DEFAULT_PASSWORD: ""
       DATASOURCES_DEFAULT_DATABASE: passbolt
     volumes:
       - gpg_volume:/etc/passbolt/gpg
@@ -172,7 +174,7 @@ services:
     volumes:
       - mosquitto_data:/mosquitto/data
     environment:
-      HUEWIZPI_COORDINATOR: ${HUEWIZPI_COORDINATOR:-deconz}
+      HUEWIZPI_COORDINATOR: deconz
     healthcheck:
       test: ["CMD-SHELL", "[ \"$${HUEWIZPI_COORDINATOR:-deconz}\" != zigate ] || mosquitto_sub -h 127.0.0.1 -t '$$SYS/broker/version' -C 1 -W 5 >/dev/null"]
       interval: 30s
@@ -196,8 +198,8 @@ services:
     devices:
       - /dev/ttyAMA0
     environment:
-      TZ: ${TZ:-Europe/Berlin}
-      HUEWIZPI_COORDINATOR: ${HUEWIZPI_COORDINATOR:-deconz}
+      TZ: Europe/Berlin
+      HUEWIZPI_COORDINATOR: deconz
       ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyAMA0
       ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: zigate
       ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
