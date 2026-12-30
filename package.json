@@ -4,7 +4,7 @@
   "description": "Host access point Wizard script for Debian/Ubuntu",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "python3 -m unittest discover -s tests -v"
   },
   "repository": {
     "type": "git",
