@@ -30,6 +30,36 @@ class Services(unittest.TestCase):
         self.assertIn("listen 80;", b)
         self.assertIn("proxy_pass http://127.0.0.1:8581;", b)
         self.assertIn("__DOLLAR__", b)  # balena does not unescape $$ (issue #66)
+    def test_hotspot_captive_portal_choice_page(self):
+        # Issue #77: hotspot clients see the choice page before
+        # Homebridge; LAN/public keep Homebridge on port 80.
+        b = service_block("homepage")
+        for frag in ["geo __DOLLAR__remote_addr __DOLLAR__huewiz_hotspot_client",
+                     "192.168.42.0/24 1;", "10.3.0.0/24 1;",
+                     "location @huewiz_portal",
+                     "__DOLLAR__host:8581", "__DOLLAR__host:8443",
+                     "__DOLLAR__host:8082", "__DOLLAR__host:8080",
+                     "__DOLLAR__host:8081",
+                     "/generate_204", "/hotspot-detect.html", "/ncsi.txt",
+                     "/connecttest.txt", "/success.txt",
+                     "proxy_pass http://127.0.0.1:8581;"]:
+            self.assertIn(frag, b)
+        tpl = (ROOT / "docker-compose.template").read_text()
+        self.assertIn("location @huewiz_portal", tpl)
+
+    def test_wifi_spot_s6_scripts_executable_in_image(self):
+        # Issue #77: committed modes of wifi-spot/run and 30-config are
+        # 100644; the image must chmod s6 scripts after COPY root/ /.
+        for name in ["Dockerfile.armhf", "Dockerfile.aarch64",
+                     "Dockerfile.x86_64", "Dockerfile.template"]:
+            text = (ROOT / name).read_text()
+            self.assertIn("COPY root/ /", text, name)
+            self.assertIn("chmod 0755 /etc/cont-init.d/* /etc/services.d/*/run",
+                          text, name)
+            self.assertIn("find /etc/services.d -name health-check", text, name)
+            self.assertLess(text.index("COPY root/ /"),
+                            text.index("chmod 0755 /etc/cont-init.d"), name)
+
     def test_homebridge_healthcheck_8581(self):
         self.assertIn("127.0.0.1:8581", service_block("homebridge"))
     def test_homebridge_image_pinned_armv7(self):

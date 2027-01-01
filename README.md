@@ -47,6 +47,34 @@ When adding smart bulbs, plugs, sensors, or speakers from different brands, you 
 
 For detailed configuration, environment variables, and local CLI deployment, see **[INSTALL.md](INSTALL.md)**.
 
+### First start and hotspot portal (choosing an application)
+
+1. Power the Raspberry Pi on and wait for the containers to start.
+2. Join the HuewizPi Wi-Fi hotspot from your phone or computer
+   (`HOTSPOT_MODE=portal`, the default, is the temporary configuration
+   hotspot; `HOTSPOT_MODE=permanent` is the always-on access point).
+3. Hotspot clients first see the **HuewizPi choice page** on the gateway
+   homepage — `http://192.168.42.1/` in portal mode, `http://10.3.0.1/`
+   in permanent mode. The operating system captive-portal sheet opens it
+   automatically. Choose **Homebridge** (port 8581), **Passbolt**
+   (HTTPS port 8443), **deCONZ / Phoscon** (8082), **Zigbee2MQTT**
+   (8080), or **Wi-Fi configuration** (8081).
+4. To change application later, come back to the gateway homepage above
+   and pick another one; you do not need to know the ports.
+5. On your home LAN, and through the balena public device URL, port 80
+   keeps serving the Homebridge UI directly, as before. First Homebridge
+   setup happens there (or via the choice page link): create the
+   Homebridge account with a non-default password, then pair Apple Home.
+
+| Port | Service |
+| --- | --- |
+| 80 | Hotspot choice page (hotspot clients) / Homebridge UI (LAN, balena public URL) |
+| 8080 | Zigbee2MQTT frontend (`zigate` mode) |
+| 8081 | Wi-Fi configuration portal |
+| 8082 | deCONZ / Phoscon |
+| 8088 / 8443 | Passbolt HTTP / HTTPS |
+| 8581 | Homebridge UI (direct) |
+
 ---
 
 ## balenaCloud variables and secrets (set before first boot)

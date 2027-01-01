@@ -90,6 +90,12 @@ RUN if [ -s library/requirements.txt ]; then python3 -m pip install --no-cache-d
 # Bash scripts
 COPY root/ /
 
+# s6-overlay execs cont-init.d and services.d run/health-check scripts;
+# committed file modes are not always executable (issue #77), so fix
+# the modes in the image regardless of the checkout mode.
+RUN chmod 0755 /etc/cont-init.d/* /etc/services.d/*/run \
+  && find /etc/services.d -name health-check -exec chmod 0755 {} +
+
 COPY scripts/ scripts/
 RUN chmod -R 4755 scripts \
   && cp scripts/init.d/hapwizard /etc/init.d/.
