@@ -90,11 +90,17 @@ RUN if [ -s library/requirements.txt ]; then python3 -m pip install --no-cache-d
 # Bash scripts
 COPY root/ /
 
-# s6-overlay execs cont-init.d and services.d run/health-check scripts;
-# committed file modes are not always executable (issue #77), so fix
-# the modes in the image regardless of the checkout mode.
-RUN chmod 0755 /etc/cont-init.d/* /etc/services.d/*/run \
-  && find /etc/services.d -name health-check -exec chmod 0755 {} +
+# s6-overlay execs cont-init.d and services.d run/health-check scripts.
+# Normalize them in the image regardless of checkout state: strip any CR
+# (CRLF shebang = ENOENT), rewrite the legacy s6 v2 interpreter path
+# /usr/bin/with-contenv to the s6-overlay v3 path /command/with-contenv
+# (issue #79), and force executable modes (issue #77).
+RUN for f in /etc/cont-init.d/* /etc/services.d/*/run \
+      $(find /etc/services.d -name health-check); do \
+      sed -i -e 's/\r$//' \
+        -e '1s|^#!/usr/bin/with-contenv|#!/command/with-contenv|' "$f"; \
+      chmod 0755 "$f"; \
+    done
 
 COPY scripts/ scripts/
 RUN chmod -R 4755 scripts \

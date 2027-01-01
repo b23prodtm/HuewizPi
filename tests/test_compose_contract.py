@@ -54,11 +54,12 @@ class Services(unittest.TestCase):
                      "Dockerfile.x86_64", "Dockerfile.template"]:
             text = (ROOT / name).read_text()
             self.assertIn("COPY root/ /", text, name)
-            self.assertIn("chmod 0755 /etc/cont-init.d/* /etc/services.d/*/run",
+            self.assertIn("for f in /etc/cont-init.d/* /etc/services.d/*/run",
                           text, name)
             self.assertIn("find /etc/services.d -name health-check", text, name)
+            self.assertIn('chmod 0755 "$f"', text, name)
             self.assertLess(text.index("COPY root/ /"),
-                            text.index("chmod 0755 /etc/cont-init.d"), name)
+                            text.index("for f in /etc/cont-init.d"), name)
 
     def test_homebridge_healthcheck_8581(self):
         self.assertIn("127.0.0.1:8581", service_block("homebridge"))
