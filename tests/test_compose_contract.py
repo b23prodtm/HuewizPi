@@ -32,6 +32,15 @@ class Services(unittest.TestCase):
         self.assertIn("__DOLLAR__", b)  # balena does not unescape $$ (issue #66)
     def test_homebridge_healthcheck_8581(self):
         self.assertIn("127.0.0.1:8581", service_block("homebridge"))
+    def test_homebridge_image_pinned_armv7(self):
+        # latest dropped linux/arm/v7 after 2026-12-22 (issue #73)
+        self.assertIn("image: homebridge/homebridge:2026-12-22", service_block("homebridge"))
+        self.assertNotIn("homebridge/homebridge:latest", COMPOSE)
+        for name in ["docker-compose.template", "docker-compose.armhf",
+                     "docker-compose.aarch64", "docker-compose.x86_64"]:
+            text = (ROOT / name).read_text()
+            self.assertIn("image: homebridge/homebridge:2026-12-22", text, name)
+            self.assertNotIn("homebridge/homebridge:latest", text, name)
     def test_passbolt_db_wiring_names_in_sync(self):
         db, pb = service_block("db"), service_block("passbolt")
         self.assertIn("MYSQL_DATABASE: passbolt", db)
