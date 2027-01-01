@@ -3,3 +3,8 @@
 *.sh text eol=lf
 *.env text eol=lf
 core.symlinks=true
+# s6 and shell scripts must keep LF endings: a CR in the shebang
+# makes exec fail with ENOENT on the device (issue #79).
+root/etc/** text eol=lf
+scripts/** text eol=lf
+Dockerfile* text eol=lf

@@ -1,4 +1,4 @@
-#!/usr/bin/with-contenv bash
+#!/command/with-contenv bash
 function blink_() {
   [ "$#" -lt 2 ] && printf "Usage: %s 0|1 ..." "${FUNCNAME[0]}" && exit 1
   ACT="$1"
