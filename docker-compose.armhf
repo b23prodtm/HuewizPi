@@ -2,7 +2,9 @@ version: '2.1'
 
 services:
   homebridge:
-    image: homebridge/homebridge:latest
+    # Pinned: latest dropped linux/arm/v7 after 2026-12-22 (issue #73);
+    # 2026-12-22 is the last stable tag including arm32v7.
+    image: homebridge/homebridge:2026-12-22
     restart: unless-stopped
     network_mode: host
     volumes:
