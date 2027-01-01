@@ -16,3 +16,21 @@ chmod -R g+s /etc/hapwizard/
 sed -i.old "/ExecStart/s/\!//g" /lib/systemd/system/systemd-timesyncd.service
 sed -i.old "/ExecStart/s/\!//g" /lib/systemd/system/systemd-resolved.service
 sed -i.old "/ExecStart/s/\!//g" /lib/systemd/system/systemd-networkd.service
+# BEGIN systemctl journal logs (issue #75)
+# The systemctl replacement opens /var/log/journal/<unit>.log in append
+# mode as the caller (only setgid, not setuid): prepare the directory and
+# the unit logs here, before any service or systemctl stop/start call,
+# so a non-root caller or a pre-existing root-owned log file from a
+# restarted container cannot loop on "Permission denied: hostapd.log".
+JOURNAL_DIR="${HUEWIZPI_JOURNAL_DIR:-/var/log/journal}"
+JOURNAL_OWNER="${HUEWIZPI_JOURNAL_OWNER:-abc:abc}"
+mkdir -p "$JOURNAL_DIR"
+for unit in hostapd isc-dhcp-server isc-dhcp-server6 dnsmasq \
+    systemd-resolved systemd-networkd systemd-timesyncd; do
+  touch "$JOURNAL_DIR/$unit.service.log"
+  chown "$JOURNAL_OWNER" "$JOURNAL_DIR/$unit.service.log"
+  chmod 0664 "$JOURNAL_DIR/$unit.service.log"
+done
+chown "$JOURNAL_OWNER" "$JOURNAL_DIR"
+chmod 0775 "$JOURNAL_DIR"
+# END systemctl journal logs
