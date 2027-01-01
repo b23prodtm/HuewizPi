@@ -1,6 +1,6 @@
 {
   "name": "huewizpi",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Host access point Wizard script for Debian/Ubuntu",
   "main": "index.js",
   "scripts": {
